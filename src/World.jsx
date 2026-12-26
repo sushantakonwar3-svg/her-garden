@@ -21,10 +21,11 @@ import { ReelDriver, ReelCamera, updateOverlay } from './night/Reel'
 import * as THREE from 'three'
 
 const QUALITY = {
-  low: { flowers: 0.45, grass: 60000, sprites: 160000, leaves: 90000, butterflies: 14, shadows: 1024, dof: false },
-  medium: { flowers: 0.7, grass: 100000, sprites: 260000, leaves: 160000, butterflies: 18, shadows: 2048, dof: false },
-  high: { flowers: 1, grass: 140000, sprites: 380000, leaves: 240000, butterflies: 24, shadows: 2048, dof: true },
+  low: { flowers: 0.25, grass: 14000, sprites: 28000, leaves: 14000, butterflies: 8, nightFlowers: 220, shadows: 0, dof: false, bloom: false, msaa: 0 },
+  medium: { flowers: 0.45, grass: 32000, sprites: 65000, leaves: 32000, butterflies: 14, nightFlowers: 360, shadows: 1024, dof: false, bloom: true, msaa: 0 },
+  high: { flowers: 0.85, grass: 75000, sprites: 160000, leaves: 90000, butterflies: 20, nightFlowers: 520, shadows: 1024, dof: false, bloom: true, msaa: 2 },
 }
+const FORCE_DOF = new URLSearchParams(window.location.search).get('dof') === '1'
 
 function Clock() {
   useFrame((_, dt) => {
@@ -51,8 +52,8 @@ function Sun({ mapSize }) {
   })
   return (
     <directionalLight
-      ref={light} intensity={2.3} color="#ffb877" castShadow
-      shadow-mapSize={[mapSize, mapSize]} shadow-bias={-0.0004} shadow-normalBias={0.02}
+      ref={light} intensity={2.3} color="#ffb877" castShadow={mapSize > 0}
+      shadow-mapSize={[mapSize || 512, mapSize || 512]} shadow-bias={-0.0004} shadow-normalBias={0.02}
       shadow-camera-left={-14} shadow-camera-right={14} shadow-camera-top={14} shadow-camera-bottom={-14} shadow-camera-near={1} shadow-camera-far={90}
     />
   )
@@ -60,8 +61,8 @@ function Sun({ mapSize }) {
 
 const FX = new URLSearchParams(window.location.search).get('fx') !== '0' // ?fx=0 turns off post effects (debugging)
 
-export default function World({ quality = 'high' }) {
-  const q = QUALITY[quality] || QUALITY.high
+export default function World({ quality = 'medium' }) {
+  const q = QUALITY[quality] || QUALITY.medium
   return (
     <>
       <Clock />
@@ -73,7 +74,7 @@ export default function World({ quality = 'high' }) {
       <Clouds />
       <Terrain />
       <Grass count={REEL ? Math.round(q.grass * 0.5) : q.grass} />
-      {REEL && !location.search.includes('nog') && <RealGrass />}
+      {REEL && !location.search.includes('nog') && <RealGrass blades={quality === 'low' ? 40000 : quality === 'medium' ? 90000 : 160000} />}
       <LeafSprites count={q.leaves} />
       <SpriteFlowers count={q.sprites} />
       {/* hand-built 3D species are now a supporting cast; the photo library leads */}
@@ -86,13 +87,13 @@ export default function World({ quality = 'high' }) {
       <LightRays />
       {REEL ? <><ReelDriver /><ReelCamera /></> : <CameraDirector />}
       {REEL && <DayNightFlowers />}
-      <NightFlowers />
+      <NightFlowers count={q.nightFlowers} />
       <Fireflies />
       {REEL && <FireflyHearts />}
-      {FX && <EffectComposer multisampling={4}>
-        {q.dof ? <DepthOfField worldFocusDistance={4.5} worldFocusRange={9} bokehScale={2.2} /> : <></>}
+      {FX && <EffectComposer multisampling={q.msaa}>
+        {(q.dof || FORCE_DOF) ? <DepthOfField worldFocusDistance={4.5} worldFocusRange={9} bokehScale={2.2} /> : <></>}
         <NightGrade />
-        <Bloom mipmapBlur luminanceThreshold={0.82} luminanceSmoothing={0.25} intensity={0.45} radius={0.65} />
+        {q.bloom ? <Bloom mipmapBlur luminanceThreshold={0.82} luminanceSmoothing={0.25} intensity={0.45} radius={0.65} /> : <></>}
         <Vignette eskil={false} offset={0.35} darkness={0.42} />
       </EffectComposer>}
     </>

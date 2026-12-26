@@ -7,16 +7,27 @@ const Icon = {
   full: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" /></svg>,
 }
 
-export default function Overlay() {
+const Q_LABEL = { low: 'Fast', medium: 'Balanced', high: 'Ultra' }
+const Q_NEXT = { low: 'medium', medium: 'high', high: 'low' }
+
+export default function Overlay({ quality = 'medium' }) {
   const { started, scrolled, focus, sound, set } = useValley()
   const toggleSound = () => { setAmbience(!sound); set({ sound: !sound }) }
   const toggleFull = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())
+  const cycleQuality = () => {
+    const url = new URL(window.location.href)
+    url.searchParams.set('q', Q_NEXT[quality] || 'medium')
+    window.location.href = url.toString()
+  }
 
   return (
     <div className="ui">
       <header className="bar">
         <span className="brand">Where flowers dream<small>Step into a world that blooms with life</small></span>
         <nav>
+          <button className="pill" onClick={cycleQuality} title="Graphics quality">
+            <span>{Q_LABEL[quality] || 'Balanced'}</span>
+          </button>
           <button className="pill" onClick={toggleSound} aria-pressed={sound} title="Nature sounds">
             {sound ? Icon.soundOn : Icon.soundOff}<span>{sound ? 'Sound on' : 'Sound off'}</span>
           </button>
